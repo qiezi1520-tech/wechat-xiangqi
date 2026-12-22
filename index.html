@@ -108,6 +108,10 @@
   .lastmark i:nth-child(2){right:0;top:0;border-left:none;border-bottom:none;border-radius:0 4px 0 0}
   .lastmark i:nth-child(3){left:0;bottom:0;border-right:none;border-top:none;border-radius:0 0 0 4px}
   .lastmark i:nth-child(4){right:0;bottom:0;border-left:none;border-top:none;border-radius:0 0 4px 0}
+  .lastmark.from i{border-color:rgba(20,90,55,.4)}
+  .lastmark.to{animation:markIn .5s ease-out}
+  .lastmark.to i{border-color:rgba(196,32,24,.9)}
+  @keyframes markIn{0%{transform:translate(-50%,-50%) scale(1.3);opacity:0}100%{transform:translate(-50%,-50%) scale(1);opacity:1}}
 
   .piece{
     position:absolute;width:10.4%;aspect-ratio:1;transform:translate(-50%,-50%);z-index:4;
@@ -115,8 +119,21 @@
     font-size:clamp(19px,5.6vw,32px);font-weight:700;line-height:1;
     background:radial-gradient(circle at 34% 28%, #fffdf4 0%, #f7e8c4 42%, #ecd29c 72%, #d9b978 100%);
     box-shadow:0 4px 8px rgba(60,32,4,.5), inset 0 -4px 7px rgba(146,90,32,.4), inset 0 2px 3px rgba(255,255,255,.9);
-    transition:left .28s cubic-bezier(.3,.8,.4,1), top .28s cubic-bezier(.3,.8,.4,1), transform .18s, box-shadow .18s, opacity .2s;
+    transition:left .42s cubic-bezier(.45,.05,.25,1), top .42s cubic-bezier(.45,.05,.25,1), transform .18s, box-shadow .18s, opacity .2s;
   }
+  .piece.moving{
+    z-index:7;transform:translate(-50%,-60%) scale(1.13);
+    box-shadow:0 16px 24px rgba(60,32,4,.55), 0 0 0 3px rgba(240,199,102,.95), 0 0 24px rgba(240,199,102,.85),
+      inset 0 -4px 7px rgba(146,90,32,.4);
+  }
+  .piece.landed{z-index:7;animation:land .24s ease-out}
+  @keyframes land{
+    0%{transform:translate(-50%,-60%) scale(1.13)}
+    55%{transform:translate(-50%,-50%) scale(.95)}
+    100%{transform:translate(-50%,-50%) scale(1)}
+  }
+  .piece.reviving{opacity:0;transform:translate(-50%,-50%) scale(.5);z-index:5}
+  .piece.reviving.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
   .piece::after{
     content:"";position:absolute;inset:7%;border-radius:50%;
     border:2px solid currentColor;opacity:.75;
@@ -683,21 +700,89 @@ function doMove(m,opts){
   if(opts.broadcast && G.mode==="room") publishState();
   maybeAiMove();
 }
-function animateThenMove(m,opts){
-  if(G.animating){ doMove(m,opts); return; }
-  var el=pieceEls[m.from];
-  if(!el){ doMove(m,opts); return; }
+/* ---------- move / undo animation ----------
+   Every board change the player did not just tap themselves (opponent
+   move, opponent undo, own undo, AI move) slides the piece from its
+   old square to its new one instead of flashing, so it is always
+   clear what moved where. Duration scales with distance: a one-step
+   move takes ~380ms, a board-length move ~620ms; undo is a touch
+   faster (~300-460ms) but still easy to follow. Jobs run one at a
+   time through a queue so back-to-back changes animate in order. */
+var animQueue=[], animEpoch=0, landedIdx=-1;
+function queueAnimation(job){
+  animQueue.push(job);
+  pumpAnimations();
+}
+function pumpAnimations(){
+  if(G.animating) return;
+  var job=animQueue.shift();
+  if(!job) return;
   G.animating=true;
-  var b=rc(m.to);
-  el.style.zIndex=7;
-  el.style.left=((b[1]+0.5)/9*100)+"%";
-  el.style.top=((b[0]+0.5)/10*100)+"%";
-  var capEl=pieceEls[m.to];
-  if(capEl) capEl.classList.add("dying");
-  setTimeout(function(){
-    G.animating=false;
-    doMove(m,opts);
-  },290);
+  var epoch=animEpoch;
+  job(function(){
+    if(epoch===animEpoch) G.animating=false;
+    pumpAnimations();
+    if(!G.animating){
+      var b=document.getElementById("undoBtn");
+      if(b) b.disabled=!G.history.length||G.waitingSync;
+    }
+  });
+}
+function moveDuration(m){
+  var a=rc(m.from), b=rc(m.to);
+  var dist=Math.sqrt(Math.pow(a[0]-b[0],2)+Math.pow(a[1]-b[1],2));
+  return Math.round(Math.min(620,Math.max(380,300+dist*55)));
+}
+function undoDuration(m){
+  var a=rc(m.from), b=rc(m.to);
+  var dist=Math.sqrt(Math.pow(a[0]-b[0],2)+Math.pow(a[1]-b[1],2));
+  return Math.round(Math.min(460,Math.max(300,240+dist*40)));
+}
+/* Slide the piece element currently at board index `from` to `to`
+   (view coordinates, so the black side animates the right way).
+   captureAt: square whose piece fades out as the mover arrives.
+   revivePiece/reviveAt: a captured piece that fades back in at its
+   old square while the mover slides away (undo of a capture). */
+function animateSlide(o,done){
+  var el=pieceEls[o.from];
+  if(!el){ done(); return; }
+  var dur=o.duration;
+  var vp=viewPos(o.to);
+  el.classList.add("moving");
+  el.style.transition="left "+dur+"ms cubic-bezier(.45,.05,.25,1), top "+dur+"ms cubic-bezier(.45,.05,.25,1), transform .18s ease, box-shadow .18s ease, opacity .2s ease";
+  if(o.captureAt!=null && o.captureAt!==o.from){
+    var capEl=pieceEls[o.captureAt];
+    if(capEl){
+      capEl.style.transitionDelay=Math.max(0,dur-150)+"ms";
+      capEl.classList.add("dying");
+    }
+  }
+  if(o.revivePiece){
+    var rp=viewPos(o.reviveAt);
+    var rel=document.createElement("div");
+    rel.className="piece serif "+(o.revivePiece.c==="r"?"red":"black")+" reviving";
+    rel.textContent=NAMES[o.revivePiece.c][o.revivePiece.t];
+    rel.style.left=((rp[1]+0.5)/9*100)+"%";
+    rel.style.top=((rp[0]+0.5)/10*100)+"%";
+    rel.style.transition="opacity .26s ease, transform .26s ease";
+    rel.style.transitionDelay=Math.round(dur*0.45)+"ms";
+    piecesEl.appendChild(rel);
+    void rel.offsetWidth;
+    rel.classList.add("show");
+  }
+  void el.offsetWidth; /* commit start position before sliding */
+  el.style.left=((vp[1]+0.5)/9*100)+"%";
+  el.style.top=((vp[0]+0.5)/10*100)+"%";
+  setTimeout(done,dur+30);
+}
+function animateThenMove(m,opts){
+  var epoch=animEpoch;
+  queueAnimation(function(done){
+    animateSlide({from:m.from,to:m.to,duration:moveDuration(m),captureAt:m.to},function(){
+      if(epoch===animEpoch){ landedIdx=m.to; doMove(m,opts); }
+      done();
+    });
+  });
 }
 function maybeAiMove(){
   if(G.mode!=="ai"||G.status!=="playing"||G.turn===G.myColor) return;
@@ -714,6 +799,7 @@ function maybeAiMove(){
 }
 function resetGame(keepMode){
   aiToken++;
+  animEpoch++; animQueue=[];
   G.board=initialBoard(); G.turn="r"; G.history=[];
   G.status="playing"; G.winner=null; G.endReason="";
   G.selected=-1; G.legalCache=[]; G.aiThinking=false; G.animating=false;
@@ -734,26 +820,56 @@ function undoOnce(){
   hideEnd();
   return true;
 }
+/* Animate one undo step: the piece that made the last move slides
+   back to where it came from, and a piece it captured fades back in.
+   Applies the undo and re-renders when the slide lands. */
+function animateUndoStep(done){
+  var last=G.history[G.history.length-1];
+  if(!last){ done(); return; }
+  animateSlide({from:last.to,to:last.from,duration:undoDuration(last),
+                revivePiece:last.cap,reviveAt:last.to},function(){
+    undoOnce();
+    landedIdx=last.from;
+    render();
+    playSound("undo");
+    done();
+  });
+}
 function onUndo(){
   if(G.animating||G.waitingSync) return;
   if(!G.history.length){ toast("已经退到开局了"); return; }
   aiToken++; G.aiThinking=false;
   if(G.mode==="ai"){
-    /* take back a full round: AI move + player move, repeatable to start */
-    undoOnce();
-    if(G.history.length && G.turn!==G.myColor) undoOnce();
-    if(G.turn!==G.myColor && G.history.length) undoOnce();
-    render();
-    toast("已悔棋（不限次数）");
+    /* take back a full round: AI move + player move, repeatable to
+       start; each step slides back in turn so nothing flashes */
+    queueAnimation(function(done){
+      (function step(){
+        if(!G.history.length){ toast("已悔棋（不限次数）"); done(); return; }
+        animateUndoStep(function(){
+          if(G.history.length && G.turn!==G.myColor) step();
+          else { toast("已悔棋（不限次数）"); done(); }
+        });
+      })();
+    });
   } else if(G.mode==="room"){
+    /* apply + publish first so the opponent starts the same slide
+       right away; the local board re-renders when the slide lands */
+    var last=G.history[G.history.length-1];
     undoOnce();
-    G.version++; publishState();
-    render();
-    toast("已悔棋，已同步给对手");
+    G.version++; G._seenVersion=G.version; publishState();
+    queueAnimation(function(done){
+      animateSlide({from:last.to,to:last.from,duration:undoDuration(last),
+                    revivePiece:last.cap,reviveAt:last.to},function(){
+        landedIdx=last.from;
+        render();
+        playSound("undo");
+        toast("已悔棋，已同步给对手");
+        done();
+      });
+    });
   } else {
-    undoOnce(); render();
+    queueAnimation(function(done){ animateUndoStep(done); });
   }
-  playSound("undo");
 }
 
 /* ================================================================
@@ -817,7 +933,7 @@ function render(){
     var p=G.board[i]; if(!p) continue;
     var vp=viewPos(i);
     var el=document.createElement("div");
-    el.className="piece serif "+(p.c==="r"?"red":"black")+(i===G.selected?" selected":"")+(i===kingIdx?" incheck":"");
+    el.className="piece serif "+(p.c==="r"?"red":"black")+(i===G.selected?" selected":"")+(i===kingIdx?" incheck":"")+(i===landedIdx?" landed":"");
     el.textContent=NAMES[p.c][p.t];
     el.style.left=((vp[1]+0.5)/9*100)+"%";
     el.style.top=((vp[0]+0.5)/10*100)+"%";
@@ -832,7 +948,8 @@ function render(){
     cell.style.top=((vp[0]+0.5)/10*100)+"%";
     cell.innerHTML="";
     if(last&&(i===last.from||i===last.to)){
-      var lm=document.createElement("div"); lm.className="lastmark";
+      var lm=document.createElement("div");
+      lm.className="lastmark "+(i===last.to?"to":"from");
       lm.innerHTML="<i></i><i></i><i></i><i></i>";
       cell.appendChild(lm);
     }
@@ -842,10 +959,11 @@ function render(){
       cell.appendChild(h);
     }
   });
+  landedIdx=-1; /* landing bounce plays once, on this render */
   renderPlayers();
   renderStatus();
   renderHistory();
-  $("undoBtn").disabled = !G.history.length || G.waitingSync;
+  $("undoBtn").disabled = !G.history.length || G.waitingSync || G.animating;
 }
 function sideLabel(color){
   if(G.mode==="ai") return color===G.myColor ? "你" : "电脑";
@@ -1165,8 +1283,59 @@ function publishState(){
   },true);
 }
 var joinCandidates={}, joinDeadlineTimer=null;
+/* How to get from the current history to the incoming one by sliding
+   pieces: a list of move steps (opponent moved) or undo steps
+   (opponent took moves back), or null when the change is not a simple
+   extension/truncation (joining, rematch, long catch-up) and should
+   apply instantly. */
+function diffSteps(oldHist,newHist){
+  var p=0;
+  while(p<oldHist.length&&p<newHist.length&&
+        oldHist[p].from===newHist[p].from&&oldHist[p].to===newHist[p].to) p++;
+  var steps=[],i;
+  if(p===oldHist.length&&newHist.length>oldHist.length){
+    for(i=p;i<newHist.length;i++) steps.push({type:"move",m:newHist[i]});
+  } else if(p===newHist.length&&oldHist.length>newHist.length){
+    for(i=oldHist.length-1;i>=p;i--) steps.push({type:"undo",last:oldHist[i]});
+  } else return null;
+  return steps.length&&steps.length<=4 ? steps : null;
+}
 function acceptState(msg){
   var hist=decodeHistory(msg.hist);
+  var canAnimate=G.mode==="room"&&!G.waitingSync&&G.gameId&&msg.gameId===G.gameId;
+  queueAnimation(function(done){
+    var steps=canAnimate?diffSteps(G.history,hist):null;
+    if(!steps){ applyState(msg,hist); done(); return; }
+    var i=0;
+    (function next(){
+      if(i>=steps.length){ applyState(msg,hist); done(); return; }
+      var s=steps[i++];
+      if(s.type==="move"){
+        animateSlide({from:s.m.from,to:s.m.to,duration:moveDuration(s.m),captureAt:s.m.to},function(){
+          var note=notation(G.board,s.m);
+          var cap=applyOnBoard(G.board,s.m);
+          G.history.push({from:s.m.from,to:s.m.to,cap:cap?{t:cap.t,c:cap.c}:null,note:note});
+          G.turn=opp(G.turn);
+          landedIdx=s.m.to;
+          render();
+          playSound(cap?"capture":"move");
+          next();
+        });
+      } else {
+        animateSlide({from:s.last.to,to:s.last.from,duration:undoDuration(s.last),
+                      revivePiece:s.last.cap,reviveAt:s.last.to},function(){
+          undoOnce();
+          landedIdx=s.last.from;
+          render();
+          playSound("undo");
+          next();
+        });
+      }
+    })();
+  });
+}
+function applyState(msg,hist){
+  var hadHistory=G.history.length>0;
   var r=replayHistory(hist);
   G.board=r.board; G.history=r.history;
   G.turn=msg.turn||(hist.length%2===0?"r":"b");
@@ -1183,6 +1352,7 @@ function acceptState(msg){
   hideEnd();
   render();
   if(wasWaiting) toast("已进入房间，你执黑");
+  else if(hadHistory&&!hist.length&&G.status==="playing") toast("对手已重开一局");
   if(G.status==="finished") showEnd();
   else if(G.history.length&&inCheck(G.board,G.turn)) flashCheck();
 }
@@ -1232,9 +1402,15 @@ function handleWireMessage(payload){
       }
       if(msg.gameId!==G.gameId) return;
     }
+    /* _seenVersion tracks states queued for animation but not yet
+       applied, so a stale republish cannot overwrite a newer one
+       that is still sliding */
+    var seenV=Math.max(G.version,G._seenVersion||0);
+    if(msg.v<seenV) return;
+    if(msg.v===seenV&&(G._seenVersion||0)>=msg.v&&msg.sender===G.lastSender) return;
     if(msg.v>G.version||(msg.v===G.version&&msg.sender>(G.lastSender||""))){
+      G._seenVersion=msg.v;
       acceptState(msg);
-      toast("对手已更新棋局");
     }
   }
 }
@@ -1270,7 +1446,7 @@ function createRoom(){
   var code=String(100000+Math.floor(Math.random()*900000));
   G.mode="room"; G.myColor="r"; G.roomCode=code;
   G.gameId="g"+Math.random().toString(36).slice(2,12);
-  G.version=1; G.waitingSync=false; G.opponentOnline=false; G._oppSeen=0;
+  G.version=1; G._seenVersion=1; G.waitingSync=false; G.opponentOnline=false; G._oppSeen=0;
   enterGame();
   resetGame();
   startTransport(code);
@@ -1279,7 +1455,8 @@ function createRoom(){
 }
 function joinRoom(code){
   G.mode="room"; G.myColor="b"; G.roomCode=code;
-  G.gameId=null; G.version=0; G.waitingSync=true;
+  G.gameId=null; G.version=0; G._seenVersion=0; G.waitingSync=true;
+  animEpoch++; animQueue=[]; G.animating=false;
   G.opponentOnline=false; G._oppSeen=0;
   joinCandidates={};
   enterGame();
@@ -1390,6 +1567,8 @@ window.__xq={
   initialBoard:initialBoard, allLegalMoves:allLegalMoves, legalMoves:legalMoves,
   aiBestMove:aiBestMove, inCheck:inCheck, G:G,
   createRoom:createRoom, joinRoom:joinRoom, startAi:startAi, onUndo:onUndo,
+  acceptState:acceptState, handleWireMessage:handleWireMessage,
+  animateThenMove:animateThenMove, startLocal:startLocal,
   connectedCount:connectedCount,
   setBrokers:function(list){ MQTT_BROKERS=list; }
 };
