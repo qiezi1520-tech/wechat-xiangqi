@@ -179,21 +179,6 @@
   .piece.incheck{box-shadow:0 4px 8px rgba(60,32,4,.5),0 0 0 3px rgba(220,38,38,.95),0 0 24px rgba(220,38,38,.85)}
   .piece.dying{opacity:0;transform:translate(-50%,-50%) scale(.6)}
 
-  .piece.hintghost{
-    z-index:8;opacity:.88;pointer-events:none;
-    box-shadow:0 14px 22px rgba(60,32,4,.55),0 0 0 3px rgba(240,199,102,.95),0 0 26px rgba(240,199,102,.9),
-      inset 0 -4px 7px rgba(146,90,32,.4);
-    transition:left .55s cubic-bezier(.45,.05,.25,1),top .55s cubic-bezier(.45,.05,.25,1);
-  }
-  .hintring{
-    position:absolute;width:11.111%;height:10%;transform:translate(-50%,-50%);z-index:3;pointer-events:none;
-  }
-  .hintring i{
-    position:absolute;left:50%;top:50%;width:88%;height:80%;transform:translate(-50%,-50%);
-    border:3px dashed rgba(20,90,55,.9);border-radius:50%;
-  }
-  .hintring.to i{border-color:rgba(196,32,24,.95);animation:pulse 1s ease-in-out infinite}
-  #hintArrow{position:absolute;inset:0;width:100%;height:100%;z-index:5;pointer-events:none;display:none}
   .act.on{background:linear-gradient(180deg,rgba(240,199,102,.4),rgba(240,199,102,.16));border-color:#f0c766}
   .checkbanner{
     position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(.8);z-index:8;
@@ -367,12 +352,6 @@
       <svg class="lines" id="lines" viewBox="0 0 900 1000" preserveAspectRatio="none" aria-hidden="true"></svg>
       <div class="river serif"><span>楚 河</span><span>漢 界</span></div>
       <div id="cells"></div>
-      <svg id="hintArrow" viewBox="0 0 900 1000" preserveAspectRatio="none" aria-hidden="true">
-        <defs><marker id="hintHead" markerWidth="9" markerHeight="9" refX="6" refY="3" orient="auto">
-          <path d="M0,0 L7,3 L0,6 Z" fill="rgba(196,32,24,.92)"/></marker></defs>
-        <line id="hintLine" x1="0" y1="0" x2="0" y2="0" stroke="rgba(196,32,24,.85)"
-          stroke-width="9" stroke-dasharray="20 14" stroke-linecap="round" marker-end="url(#hintHead)"/>
-      </svg>
       <div id="pieces"></div>
       <div class="checkbanner serif" id="checkBanner">將軍</div>
     </div>
@@ -456,7 +435,7 @@
       <span class="go">›</span>
     </button>
 
-    <p class="note">每步限时 60 秒，超时判负；悔棋不限次数，随时可以退回重下。<br>对局中点「全屏」可竖屏占满屏幕下棋；轮到你时点「提示」，会来回演示推荐的一步，不会替你落子。房间码就是进入对局的钥匙，请只分享给你的对手。</p>
+    <p class="note">每步限时 60 秒，超时判负；悔棋不限次数，随时可以退回重下。<br>对局中点「全屏」可竖屏占满屏幕下棋；轮到你时点「提示」，推荐的那颗棋子会自己走过去再回来，演示两遍，不会替你落子。房间码就是进入对局的钥匙，请只分享给你的对手。</p>
   </div>
 </div>
 
@@ -1060,21 +1039,23 @@ function clockTick(){
 setInterval(clockTick,200);
 
 /* ================================================================
-   Hint: press 提示 on your turn and a ghost piece slides back
-   and forth along the recommended move (with a dashed arrow).
-   It never moves the real piece; tapping the board, pressing
-   提示 again, undoing, restarting or the turn changing stops it.
-   Room games: the hint is local only, nothing is sent.
+   Hint: press 提示 on your turn and the recommended piece itself
+   slides to where it should go and back, twice, at exactly the
+   same speed as a real move (moveDuration). No arrows, no
+   notation, nothing to decode: watch the piece. It never actually
+   moves; tapping the board, pressing 提示 again, undoing,
+   restarting or the turn changing stops the demo and puts the
+   piece back. Room games: local only, nothing is sent.
 ================================================================ */
-var hintState=null; /* {from,to,sig,timer,atTo} */
+var hintState=null; /* {from,to,sig,timers:[]} */
 var hintCache={sig:null,move:null};
-function stopHint(){
-  if(hintState){ clearInterval(hintState.timer); hintState=null; }
-  var g=document.getElementById("hintGhost"); if(g) g.remove();
-  Array.prototype.forEach.call(document.querySelectorAll(".hintring"),function(el){el.remove();});
-  var arrow=$("hintArrow"); if(arrow) arrow.style.display="none";
+function stopHint(restore){
+  if(!hintState) return;
+  hintState.timers.forEach(clearTimeout);
+  hintState=null;
   var btn=$("hintBtn"); if(btn) btn.classList.remove("on");
   var lab=$("hintLabel"); if(lab) lab.textContent="提示";
+  if(restore!==false) render(); /* piece back on its real square */
 }
 function showHint(){
   if(hintState){ stopHint(); return; }
@@ -1086,48 +1067,51 @@ function showHint(){
     if(!m){ toast("这一步没有可走的棋了"); return; }
     if(clockSignature()!==sig||G.status!=="playing") return;
     var piece=G.board[m.from]; if(!piece) return;
-    stopHint();
-    var ghost=document.createElement("div");
-    ghost.id="hintGhost";
-    ghost.className="piece serif hintghost "+(piece.c==="r"?"red":"black");
-    ghost.textContent=NAMES[piece.c][piece.t];
-    function place(i){
-      var vp=viewPos(i);
-      ghost.style.left=((vp[1]+0.5)/9*100)+"%";
-      ghost.style.top=((vp[0]+0.5)/10*100)+"%";
-    }
-    place(m.from);
-    piecesEl.appendChild(ghost);
-    [m.from,m.to].forEach(function(i,k){
-      var vp=viewPos(i), ring=document.createElement("div");
-      ring.className="hintring"+(k?" to":"");
-      ring.style.left=((vp[1]+0.5)/9*100)+"%";
-      ring.style.top=((vp[0]+0.5)/10*100)+"%";
-      ring.innerHTML="<i></i>";
-      boardEl.appendChild(ring);
-    });
-    var a=viewPos(m.from), b=viewPos(m.to), line=$("hintLine");
-    line.setAttribute("x1",50+a[1]*100); line.setAttribute("y1",50+a[0]*100);
-    line.setAttribute("x2",50+b[1]*100); line.setAttribute("y2",50+b[0]*100);
-    $("hintArrow").style.display="block";
+    var el=pieceEls[m.from]; if(!el) return;
+    var dur=moveDuration(m); /* same speed as a real move */
+    hintState={from:m.from,to:m.to,sig:sig,timers:[]};
     $("hintBtn").classList.add("on");
-    $("hintLabel").textContent="停提示";
-    hintState={from:m.from,to:m.to,sig:sig,atTo:false,timer:null};
-    playSound("select");
-    toast("提示："+notation(G.board,m)+"（来回演示，不替你落子）");
-    /* slide to the target, back, and repeat until stopped */
-    setTimeout(function(){
+    $("hintLabel").textContent="停演示";
+    function later(fn,ms){ hintState.timers.push(setTimeout(fn,ms)); }
+    function slide(toIdx,done){
+      var vp=viewPos(toIdx);
+      el.classList.add("moving");
+      el.style.transition="left "+dur+"ms cubic-bezier(.45,.05,.25,1), top "+dur+"ms cubic-bezier(.45,.05,.25,1), transform .18s ease, box-shadow .18s ease, opacity .2s ease";
+      var capEl=(toIdx===m.to&&G.board[m.to])?pieceEls[m.to]:null;
+      if(capEl){
+        capEl.style.transition="opacity .2s ease";
+        capEl.style.transitionDelay=Math.max(0,dur-150)+"ms";
+        capEl.classList.add("dying");
+      }
+      if(toIdx===m.from&&G.board[m.to]&&pieceEls[m.to]){
+        var back=pieceEls[m.to];
+        back.style.transitionDelay="0ms";
+        back.classList.remove("dying");
+      }
+      void el.offsetWidth;
+      el.style.left=((vp[1]+0.5)/9*100)+"%";
+      el.style.top=((vp[0]+0.5)/10*100)+"%";
+      later(function(){
+        el.classList.remove("moving");
+        el.classList.add("landed");
+        later(function(){ el.classList.remove("landed"); done(); },240);
+      },dur+30);
+    }
+    /* forward, back, forward, back: two demos, then stop */
+    slide(m.to,function(){
       if(!hintState) return;
-      hintState.atTo=true; place(m.to);
-      hintState.timer=setInterval(function(){
+      later(function(){ if(hintState) slide(m.from,function(){
         if(!hintState) return;
-        hintState.atTo=!hintState.atTo;
-        place(hintState.atTo?m.to:m.from);
-      },780);
-    },60);
+        later(function(){ if(hintState) slide(m.to,function(){
+          if(!hintState) return;
+          later(function(){ if(hintState) slide(m.from,function(){
+            stopHint();
+          }); },320);
+        }); },260);
+      }); },320);
+    });
   }
   if(hintCache.sig===sig&&hintCache.move){ demo(hintCache.move); return; }
-  toast("正在想这一步…");
   setTimeout(function(){
     var m=aiBestMove(G.board,G.turn,"mid");
     hintCache={sig:sig,move:m};
@@ -1222,11 +1206,7 @@ function render(){
       cell.appendChild(h);
     }
   });
-  if(hintState&&hintState.sig!==clockSignature()) stopHint();
-  else if(hintState){
-    var hg=document.getElementById("hintGhost");
-    if(hg&&hg.parentNode!==piecesEl) piecesEl.appendChild(hg);
-  }
+  if(hintState) stopHint(false);
   landedIdx=-1; /* landing bounce plays once, on this render */
   renderPlayers();
   renderStatus();
@@ -1909,7 +1889,7 @@ window.__xq={
   animateThenMove:animateThenMove, startLocal:startLocal,
   render:render, fitBoard:fitBoard, toggleFullscreen:toggleFullscreen,
   onTimeout:onTimeout, clockRemainingMs:clockRemainingMs, TURN_MS:TURN_MS,
-  showHint:showHint, stopHint:stopHint,
+  showHint:showHint, stopHint:stopHint, moveDuration:moveDuration,
   connectedCount:connectedCount,
   setBrokers:function(list){ MQTT_BROKERS=list; }
 };
