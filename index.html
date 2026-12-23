@@ -43,9 +43,40 @@
   .pname{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:6px}
   .dot{width:8px;height:8px;border-radius:50%;background:#5b6b62;flex:0 0 8px}
   .dot.on{background:#3ddc84;box-shadow:0 0 7px #3ddc84}
-  .psub{font-size:11px;color:#cdbf9f;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
-  .captured{font-size:13px;letter-spacing:1px;min-height:16px}
-  .captured .cr{color:#ff9a8a}.captured .cb{color:#cfd6de}
+  .psub{font-size:11px;color:#cdbf9f;margin-top:2px}
+  .captray{
+    display:flex;align-items:center;gap:8px;min-height:44px;padding:4px 10px;margin-top:5px;
+    border-radius:13px;background:rgba(0,0,0,.24);border:1px solid rgba(232,201,138,.18);
+  }
+  .caplabel{font-size:12px;color:#e8d9b8;white-space:nowrap;font-weight:600}
+  .capempty{font-size:12px;color:#8fa396}
+  .cappieces{display:flex;align-items:center;flex-wrap:wrap;row-gap:3px;padding-left:9px}
+  .cappiece{
+    position:relative;width:35px;height:35px;flex:0 0 35px;margin-left:-9px;border-radius:50%;
+    display:grid;place-items:center;font-size:19px;font-weight:700;line-height:1;
+    font-family:"KaiTi","STKaiti","Kaiti SC","Noto Serif SC",serif;
+    background:radial-gradient(circle at 34% 28%,#fffdf4 0%,#f7e8c4 42%,#ecd29c 72%,#d9b978 100%);
+    box-shadow:0 3px 6px rgba(0,0,0,.5),inset 0 -3px 5px rgba(146,90,32,.4),inset 0 2px 3px rgba(255,255,255,.9);
+  }
+  .cappiece::after{content:"";position:absolute;inset:7%;border-radius:50%;border:2px solid currentColor;opacity:.75}
+  .cappiece.cr{color:#b42318}.cappiece.cb{color:#20242c}
+  .cappiece.last{box-shadow:0 0 0 2.5px #f0c766,0 0 13px rgba(240,199,102,.95),0 3px 6px rgba(0,0,0,.5);z-index:2}
+  .timer{
+    flex:0 0 auto;min-width:52px;text-align:center;padding:5px 6px;border-radius:11px;
+    font-size:19px;font-weight:800;font-variant-numeric:tabular-nums;color:#9db8a9;
+    background:rgba(0,0,0,.28);border:1px solid rgba(232,201,138,.22);line-height:1.05;
+  }
+  .timer small{display:block;font-size:9.5px;font-weight:600;color:#8fa396;letter-spacing:.14em}
+  .timer.active{color:#ffd97a;border-color:rgba(240,199,102,.8);box-shadow:0 0 12px rgba(240,199,102,.28)}
+  .timer.active small{color:#e8d9b8}
+  .timer.low{color:#fff;background:linear-gradient(180deg,#c73e2c,#9c2718);border-color:#ff9a8a;
+    animation:timerPulse .5s ease-in-out infinite alternate}
+  .timer.low small{color:#ffd9d2}
+  @keyframes timerPulse{from{transform:scale(1)}to{transform:scale(1.07)}}
+  .clockbarwrap{height:5px;border-radius:99px;background:rgba(255,255,255,.10);overflow:hidden;margin:2px 2px 0}
+  #clockBar{height:100%;width:100%;border-radius:99px;background:linear-gradient(90deg,#3ddc84,#f0c766);
+    transition:width .2s linear}
+  #clockBar.low{background:linear-gradient(90deg,#ff7a5c,#c73e2c)}
 
   .statusline{
     display:flex;align-items:center;justify-content:center;gap:8px;
@@ -148,6 +179,22 @@
   .piece.incheck{box-shadow:0 4px 8px rgba(60,32,4,.5),0 0 0 3px rgba(220,38,38,.95),0 0 24px rgba(220,38,38,.85)}
   .piece.dying{opacity:0;transform:translate(-50%,-50%) scale(.6)}
 
+  .piece.hintghost{
+    z-index:8;opacity:.88;pointer-events:none;
+    box-shadow:0 14px 22px rgba(60,32,4,.55),0 0 0 3px rgba(240,199,102,.95),0 0 26px rgba(240,199,102,.9),
+      inset 0 -4px 7px rgba(146,90,32,.4);
+    transition:left .55s cubic-bezier(.45,.05,.25,1),top .55s cubic-bezier(.45,.05,.25,1);
+  }
+  .hintring{
+    position:absolute;width:11.111%;height:10%;transform:translate(-50%,-50%);z-index:3;pointer-events:none;
+  }
+  .hintring i{
+    position:absolute;left:50%;top:50%;width:88%;height:80%;transform:translate(-50%,-50%);
+    border:3px dashed rgba(20,90,55,.9);border-radius:50%;
+  }
+  .hintring.to i{border-color:rgba(196,32,24,.95);animation:pulse 1s ease-in-out infinite}
+  #hintArrow{position:absolute;inset:0;width:100%;height:100%;z-index:5;pointer-events:none;display:none}
+  .act.on{background:linear-gradient(180deg,rgba(240,199,102,.4),rgba(240,199,102,.16));border-color:#f0c766}
   .checkbanner{
     position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(.8);z-index:8;
     padding:8px 30px;border-radius:999px;font-size:30px;font-weight:800;letter-spacing:.3em;text-indent:.3em;
@@ -263,6 +310,23 @@
     opacity:0;pointer-events:none;transition:.25s;max-width:88vw;text-align:center;
   }
   .toast.show{opacity:1;transform:translate(-50%,0)}
+  /*竖屏全屏：真全屏与微信内占满屏幕的兜底布局共用一套紧凑排版*/
+  body.fs{overflow:hidden}
+  body.fs #app,:fullscreen #app{
+    position:fixed;inset:0;height:100dvh;max-width:none;margin:0;
+    padding:calc(6px + env(safe-area-inset-top,0px)) 6px calc(6px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+  }
+  body.fs .players,:fullscreen .players{gap:6px}
+  body.fs .pcard,:fullscreen .pcard{padding:5px 8px;border-radius:11px}
+  body.fs .avatar,:fullscreen .avatar{width:32px;height:32px;flex-basis:32px;font-size:17px}
+  body.fs .statusline,:fullscreen .statusline{min-height:24px;padding:3px 2px 0;font-size:12.5px}
+  body.fs .boardwrap,:fullscreen .boardwrap{padding:2px 0}
+  body.fs .board,:fullscreen .board{border-width:4px;border-radius:10px}
+  body.fs .actions,:fullscreen .actions{padding-top:5px;gap:6px}
+  body.fs .act,:fullscreen .act{padding:5px 2px 4px;font-size:12px;border-radius:11px}
+  body.fs .history,:fullscreen .history{display:none}
+  body.fs .captray,:fullscreen .captray{min-height:38px;padding:2px 8px;margin-top:3px}
+  body.fs .cappiece,:fullscreen .cappiece{width:30px;height:30px;flex-basis:30px;font-size:16.5px}
   @media (max-height:640px){
     .title .big{font-size:40px}
     .board{width:min(97vw, calc((100dvh - 200px) * .9), 560px)}
@@ -276,15 +340,15 @@
       <div class="avatar black serif" id="avatarTop">將</div>
       <div class="pmeta">
         <div class="pname"><span class="dot" id="dotTop"></span><span id="nameTop">黑方</span></div>
-        <div class="psub captured" id="capTop"></div>
       </div>
+      <div class="timer" id="timerTop"><span id="timerTopNum">60</span><small>秒/步</small></div>
     </div>
     <div class="pcard" id="cardBottom">
       <div class="avatar red serif" id="avatarBottom">帥</div>
       <div class="pmeta">
         <div class="pname"><span class="dot" id="dotBottom"></span><span id="nameBottom">红方</span></div>
-        <div class="psub captured" id="capBottom"></div>
       </div>
+      <div class="timer" id="timerBottom"><span id="timerBottomNum">60</span><small>秒/步</small></div>
     </div>
   </div>
 
@@ -295,25 +359,42 @@
     <span class="conn" id="connText"></span>
   </div>
 
-  <div class="boardwrap">
+  <div class="clockbarwrap"><div id="clockBar"></div></div>
+  <div class="captray" id="trayTop"></div>
+
+  <div class="boardwrap" id="boardWrap">
     <div class="board" id="board">
       <svg class="lines" id="lines" viewBox="0 0 900 1000" preserveAspectRatio="none" aria-hidden="true"></svg>
       <div class="river serif"><span>楚 河</span><span>漢 界</span></div>
       <div id="cells"></div>
+      <svg id="hintArrow" viewBox="0 0 900 1000" preserveAspectRatio="none" aria-hidden="true">
+        <defs><marker id="hintHead" markerWidth="9" markerHeight="9" refX="6" refY="3" orient="auto">
+          <path d="M0,0 L7,3 L0,6 Z" fill="rgba(196,32,24,.92)"/></marker></defs>
+        <line id="hintLine" x1="0" y1="0" x2="0" y2="0" stroke="rgba(196,32,24,.85)"
+          stroke-width="9" stroke-dasharray="20 14" stroke-linecap="round" marker-end="url(#hintHead)"/>
+      </svg>
       <div id="pieces"></div>
       <div class="checkbanner serif" id="checkBanner">將軍</div>
     </div>
   </div>
 
+  <div class="captray" id="trayBottom"></div>
+
   <div class="actions">
     <button class="act" id="undoBtn" type="button">
       <svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h9a7 7 0 0 1 0 14h-3"/></svg>悔棋
+    </button>
+    <button class="act" id="hintBtn" type="button">
+      <svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-4 10.5c.8.7 1 1.5 1 2.5h6c0-1 .2-1.8 1-2.5A6 6 0 0 0 12 3z"/></svg><span id="hintLabel">提示</span>
     </button>
     <button class="act" id="restartBtn" type="button">
       <svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>重开
     </button>
     <button class="act" id="resignBtn" type="button">
       <svg viewBox="0 0 24 24"><path d="M5 21V4"/><path d="M5 4h13l-2.5 4L18 12H5"/></svg>认输
+    </button>
+    <button class="act" id="fullscreenBtn" type="button">
+      <svg viewBox="0 0 24 24"><path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5"/></svg><span id="fsLabel">全屏</span>
     </button>
     <button class="act primary" id="modeBtn" type="button">
       <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>模式
@@ -375,7 +456,7 @@
       <span class="go">›</span>
     </button>
 
-    <p class="note">悔棋不限次数，随时可以退回重下。<br>房间码就是进入对局的钥匙，请只分享给你的对手。</p>
+    <p class="note">每步限时 60 秒，超时判负；悔棋不限次数，随时可以退回重下。<br>对局中点「全屏」可竖屏占满屏幕下棋；轮到你时点「提示」，会来回演示推荐的一步，不会替你落子。房间码就是进入对局的钥匙，请只分享给你的对手。</p>
   </div>
 </div>
 
@@ -661,8 +742,11 @@ var G = {
   selected:-1, legalCache:[],
   version:0, gameId:null, lastSender:null,
   waitingSync:false, aiThinking:false, animating:false,
-  roomCode:null, opponentOnline:false, opponentName:""
+  roomCode:null, opponentOnline:false, opponentName:"",
+  clockSig:null, clockDeadline:0, clockRemaining:60000,
+  clockPaused:false, clockStarted:false, _lastBeepSec:-1
 };
+var TURN_MS=60000; /* 每方每回合限时 60 秒，超时判负 */
 var myId = "c"+Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4);
 var aiToken=0;
 
@@ -803,6 +887,8 @@ function resetGame(keepMode){
   G.board=initialBoard(); G.turn="r"; G.history=[];
   G.status="playing"; G.winner=null; G.endReason="";
   G.selected=-1; G.legalCache=[]; G.aiThinking=false; G.animating=false;
+  G.clockStarted=false; resetTurnClock();
+  if(typeof stopHint==="function") stopHint();
   hideEnd();
   render();
   maybeAiMove();
@@ -836,6 +922,7 @@ function animateUndoStep(done){
   });
 }
 function onUndo(){
+  stopHint();
   if(G.animating||G.waitingSync) return;
   if(!G.history.length){ toast("已经退到开局了"); return; }
   aiToken++; G.aiThinking=false;
@@ -870,6 +957,182 @@ function onUndo(){
   } else {
     queueAnimation(function(done){ animateUndoStep(done); });
   }
+}
+
+/* ================================================================
+   Per-move clock: 60s for the side to move, timeout loses.
+   The clock resets whenever the position signature (mode/game/
+   move-count/side-to-move) changes, which covers moves, undos,
+   restarts and room sync without touching every call site.
+   Room games use an absolute deadline (opening the mode menu or
+   switching apps does not stop it); local/AI games pause while
+   the home overlay is open or the page is hidden. A room clock
+   only starts once the opponent has joined.
+================================================================ */
+function clockShouldRun(){
+  if(G.status!=="playing"||!G.mode||G.waitingSync) return false;
+  if(G.mode==="room"&&!G.opponentOnline&&!G.clockStarted) return false;
+  return true;
+}
+function clockSignature(){
+  return [G.mode,G.gameId||"",G.history.length,G.turn,G.status].join("|");
+}
+function resetTurnClock(){
+  G.clockSig=clockSignature();
+  G.clockRemaining=TURN_MS;
+  G.clockDeadline=Date.now()+TURN_MS;
+  G.clockPaused=false;
+  G._lastBeepSec=-1;
+}
+function syncClock(){
+  var sig=clockSignature();
+  if(sig!==G.clockSig){ resetTurnClock(); return; }
+  if(clockShouldRun()&&!G.clockStarted){
+    G.clockStarted=true;
+    G.clockDeadline=Date.now()+G.clockRemaining;
+  }
+}
+function clockPauseWanted(){
+  if(G.mode==="room") return false;
+  return document.hidden||$("homeOverlay").classList.contains("show");
+}
+function clockRemainingMs(){
+  if(G.status!=="playing") return TURN_MS;
+  if(!clockShouldRun()&&!G.clockStarted) return TURN_MS;
+  if(G.clockPaused) return G.clockRemaining;
+  return Math.max(0,G.clockDeadline-Date.now());
+}
+function renderClock(){
+  var topColor=flipped()?"r":"b", botColor=opp(topColor);
+  var remain=clockRemainingMs();
+  var secs=Math.ceil(remain/1000);
+  [["Top",topColor],["Bottom",botColor]].forEach(function(pair){
+    var el=$("timer"+pair[0]); if(!el) return;
+    var active=G.status==="playing"&&G.turn===pair[1]&&clockShouldRun();
+    $("timer"+pair[0]+"Num").textContent=active?secs:60;
+    el.classList.toggle("active",active);
+    el.classList.toggle("low",active&&secs<=10);
+  });
+  var bar=$("clockBar");
+  if(bar){
+    var pct=G.status==="playing"?Math.max(0,Math.min(100,remain/TURN_MS*100)):100;
+    bar.style.width=pct+"%";
+    bar.classList.toggle("low",G.status==="playing"&&secs<=10&&clockShouldRun());
+  }
+}
+function onTimeout(){
+  if(G.status!=="playing") return;
+  if(typeof stopHint==="function") stopHint();
+  aiToken++; G.aiThinking=false;
+  G.status="finished";
+  G.winner=opp(G.turn);
+  G.endReason=(G.turn==="r"?"红方":"黑方")+"超时判负（60秒未落子）";
+  G.selected=-1; G.legalCache=[];
+  if(G.mode==="room"){ G.version++; publishState(); }
+  if(navigator.vibrate) navigator.vibrate([120,60,200]);
+  render(); showEnd();
+}
+function clockTick(){
+  syncClock();
+  if(G.status==="playing"&&clockShouldRun()){
+    var pause=clockPauseWanted();
+    if(pause&&!G.clockPaused){
+      G.clockRemaining=Math.max(0,G.clockDeadline-Date.now());
+      G.clockPaused=true;
+    } else if(!pause&&G.clockPaused){
+      G.clockDeadline=Date.now()+G.clockRemaining;
+      G.clockPaused=false;
+    }
+    if(!G.clockPaused){
+      var remain=G.clockDeadline-Date.now();
+      var secs=Math.ceil(remain/1000);
+      var mine=G.mode==="local"||G.turn===G.myColor;
+      if(mine&&secs<=5&&secs>=1&&secs!==G._lastBeepSec){
+        G._lastBeepSec=secs; playSound("select");
+        if(secs===5&&navigator.vibrate) navigator.vibrate(80);
+      }
+      /* a move already tapped is sliding: let it land first */
+      if(remain<=0&&!G.animating){ onTimeout(); return; }
+    }
+  }
+  renderClock();
+}
+setInterval(clockTick,200);
+
+/* ================================================================
+   Hint: press 提示 on your turn and a ghost piece slides back
+   and forth along the recommended move (with a dashed arrow).
+   It never moves the real piece; tapping the board, pressing
+   提示 again, undoing, restarting or the turn changing stops it.
+   Room games: the hint is local only, nothing is sent.
+================================================================ */
+var hintState=null; /* {from,to,sig,timer,atTo} */
+var hintCache={sig:null,move:null};
+function stopHint(){
+  if(hintState){ clearInterval(hintState.timer); hintState=null; }
+  var g=document.getElementById("hintGhost"); if(g) g.remove();
+  Array.prototype.forEach.call(document.querySelectorAll(".hintring"),function(el){el.remove();});
+  var arrow=$("hintArrow"); if(arrow) arrow.style.display="none";
+  var btn=$("hintBtn"); if(btn) btn.classList.remove("on");
+  var lab=$("hintLabel"); if(lab) lab.textContent="提示";
+}
+function showHint(){
+  if(hintState){ stopHint(); return; }
+  if(G.status!=="playing"){ toast("对局还没开始或已经结束"); return; }
+  if(G.waitingSync||G.animating||G.aiThinking){ toast("稍等一下再提示"); return; }
+  if(G.mode!=="local"&&G.turn!==G.myColor){ toast("还没轮到你走棋"); return; }
+  var sig=clockSignature();
+  function demo(m){
+    if(!m){ toast("这一步没有可走的棋了"); return; }
+    if(clockSignature()!==sig||G.status!=="playing") return;
+    var piece=G.board[m.from]; if(!piece) return;
+    stopHint();
+    var ghost=document.createElement("div");
+    ghost.id="hintGhost";
+    ghost.className="piece serif hintghost "+(piece.c==="r"?"red":"black");
+    ghost.textContent=NAMES[piece.c][piece.t];
+    function place(i){
+      var vp=viewPos(i);
+      ghost.style.left=((vp[1]+0.5)/9*100)+"%";
+      ghost.style.top=((vp[0]+0.5)/10*100)+"%";
+    }
+    place(m.from);
+    piecesEl.appendChild(ghost);
+    [m.from,m.to].forEach(function(i,k){
+      var vp=viewPos(i), ring=document.createElement("div");
+      ring.className="hintring"+(k?" to":"");
+      ring.style.left=((vp[1]+0.5)/9*100)+"%";
+      ring.style.top=((vp[0]+0.5)/10*100)+"%";
+      ring.innerHTML="<i></i>";
+      boardEl.appendChild(ring);
+    });
+    var a=viewPos(m.from), b=viewPos(m.to), line=$("hintLine");
+    line.setAttribute("x1",50+a[1]*100); line.setAttribute("y1",50+a[0]*100);
+    line.setAttribute("x2",50+b[1]*100); line.setAttribute("y2",50+b[0]*100);
+    $("hintArrow").style.display="block";
+    $("hintBtn").classList.add("on");
+    $("hintLabel").textContent="停提示";
+    hintState={from:m.from,to:m.to,sig:sig,atTo:false,timer:null};
+    playSound("select");
+    toast("提示："+notation(G.board,m)+"（来回演示，不替你落子）");
+    /* slide to the target, back, and repeat until stopped */
+    setTimeout(function(){
+      if(!hintState) return;
+      hintState.atTo=true; place(m.to);
+      hintState.timer=setInterval(function(){
+        if(!hintState) return;
+        hintState.atTo=!hintState.atTo;
+        place(hintState.atTo?m.to:m.from);
+      },780);
+    },60);
+  }
+  if(hintCache.sig===sig&&hintCache.move){ demo(hintCache.move); return; }
+  toast("正在想这一步…");
+  setTimeout(function(){
+    var m=aiBestMove(G.board,G.turn,"mid");
+    hintCache={sig:sig,move:m};
+    demo(m);
+  },40);
 }
 
 /* ================================================================
@@ -959,10 +1222,17 @@ function render(){
       cell.appendChild(h);
     }
   });
+  if(hintState&&hintState.sig!==clockSignature()) stopHint();
+  else if(hintState){
+    var hg=document.getElementById("hintGhost");
+    if(hg&&hg.parentNode!==piecesEl) piecesEl.appendChild(hg);
+  }
   landedIdx=-1; /* landing bounce plays once, on this render */
   renderPlayers();
   renderStatus();
   renderHistory();
+  syncClock(); renderClock();
+  requestAnimationFrame(fitBoard);
   $("undoBtn").disabled = !G.history.length || G.waitingSync || G.animating;
 }
 function sideLabel(color){
@@ -982,16 +1252,27 @@ function renderPlayers(){
     if(G.mode==="ai"&&color!==G.myColor)
       name="电脑 · "+({easy:"入门",mid:"进阶",hard:"大师"}[G.difficulty]);
     else if(G.mode==="local") name=color==="r"?"红方":"黑方";
-    else name=sideLabel(color)+" · "+(color==="r"?"红方":"黑方");
+    else name=sideLabel(color); /* avatar already shows the color */
     $("name"+suf).textContent=name;
     $("card"+suf).classList.toggle("turn",G.status==="playing"&&G.turn===color);
     var dot=$("dot"+suf);
     if(G.mode==="room"&&color!==G.myColor) dot.className="dot"+(G.opponentOnline?" on":"");
     else dot.className="dot on";
-    /* captured BY this color */
-    var caps=G.history.filter(function(h){return h.cap&&h.cap.c!==color;})
-      .map(function(h){return '<span class="'+(h.cap.c==="r"?"cr":"cb")+'">'+NAMES[h.cap.c][h.cap.t]+"</span>";});
-    $("cap"+suf).innerHTML=caps.length?("吃子 "+caps.join("")):"&nbsp;";
+    /* captured BY this color, biggest first; the newest capture
+       (last move, if it captured) gets a gold ring */
+    var lastH=G.history[G.history.length-1];
+    var capEntries=G.history.filter(function(h){return h.cap&&h.cap.c!==color;})
+      .slice().sort(function(a,b){return VALUES[b.cap.t]-VALUES[a.cap.t];});
+    var capLabel=G.mode==="local"?(color==="r"?"红方吃掉的":"黑方吃掉的")
+      :(color===G.myColor?"我吃掉的":"对方吃掉我的");
+    var pieces=capEntries.map(function(h){
+      return '<span class="cappiece '+(h.cap.c==="r"?"cr":"cb")+(h===lastH?" last":"")+'">'
+        +NAMES[h.cap.c][h.cap.t]+"</span>";
+    });
+    $("tray"+suf).innerHTML='<span class="caplabel">'+capLabel
+      +(capEntries.length?" · "+capEntries.length+"子":"")+"</span>"
+      +(pieces.length?'<span class="cappieces">'+pieces.join("")+"</span>"
+                      :'<span class="capempty">暂无</span>');
   });
 }
 function renderStatus(){
@@ -1081,6 +1362,7 @@ function myTurn(){
 }
 function onCellTap(ev){
   var i=+ev.currentTarget.dataset.i;
+  if(hintState) stopHint();
   if(!myTurn()) return;
   var p=G.board[i];
   if(G.selected>=0 && G.legalCache.indexOf(i)>=0){
@@ -1458,6 +1740,7 @@ function joinRoom(code){
   G.gameId=null; G.version=0; G._seenVersion=0; G.waitingSync=true;
   animEpoch++; animQueue=[]; G.animating=false;
   G.opponentOnline=false; G._oppSeen=0;
+  G.clockStarted=false; resetTurnClock();
   joinCandidates={};
   enterGame();
   aiToken++;
@@ -1484,6 +1767,58 @@ function joinRoom(code){
     }
   },9000);
 }
+
+/* ---------- board sizing + portrait fullscreen ---------- */
+function fitBoard(){
+  var wrap=$("boardWrap"); if(!wrap) return;
+  var w=wrap.clientWidth, h=wrap.clientHeight;
+  if(w<=0||h<=0) return;
+  var cap=(document.fullscreenElement||document.body.classList.contains("fs"))?760:560;
+  var size=Math.floor(Math.min(w,h*0.9,cap));
+  if(size>0) boardEl.style.width=size+"px";
+}
+function isFullscreen(){
+  return !!document.fullscreenElement||document.body.classList.contains("fs");
+}
+function updateFsLabel(){
+  $("fsLabel").textContent=isFullscreen()?"退出":"全屏";
+  requestAnimationFrame(fitBoard);
+  setTimeout(fitBoard,120);
+}
+function toggleFullscreen(){
+  if(isFullscreen()){
+    document.body.classList.remove("fs");
+    if(document.fullscreenElement&&document.exitFullscreen)
+      document.exitFullscreen().catch(function(){});
+    updateFsLabel();
+    return;
+  }
+  var done=false;
+  function fallback(){
+    if(done) return; done=true;
+    /* WeChat / iOS often refuse element fullscreen: fill the
+       screen with a fixed portrait layout instead */
+    document.body.classList.add("fs");
+    updateFsLabel();
+  }
+  try{
+    var req=document.documentElement.requestFullscreen
+      ? document.documentElement.requestFullscreen({navigationUI:"hide"})
+      : null;
+    if(req&&req.then){
+      req.then(function(){
+        done=true;
+        if(screen.orientation&&screen.orientation.lock)
+          screen.orientation.lock("portrait").catch(function(){});
+        updateFsLabel();
+      },fallback);
+      setTimeout(function(){ if(!document.fullscreenElement) fallback(); },600);
+    } else fallback();
+  }catch(e){ fallback(); }
+}
+window.addEventListener("resize",fitBoard);
+window.addEventListener("orientationchange",function(){ setTimeout(fitBoard,150); });
+document.addEventListener("fullscreenchange",updateFsLabel);
 
 /* ---------- wire up UI ---------- */
 function segWire(id){
@@ -1517,6 +1852,8 @@ $("joinCodeInput").addEventListener("keydown",function(ev){
   if(ev.key==="Enter") $("joinRoomBtn").click();
 });
 $("undoBtn").addEventListener("click",onUndo);
+$("fullscreenBtn").addEventListener("click",toggleFullscreen);
+$("hintBtn").addEventListener("click",showHint);
 $("restartBtn").addEventListener("click",function(){
   if(G.waitingSync) return;
   if(G.mode==="room"){
@@ -1526,6 +1863,7 @@ $("restartBtn").addEventListener("click",function(){
   } else resetGame();
 });
 $("resignBtn").addEventListener("click",function(){
+  stopHint();
   if(G.status!=="playing"||G.waitingSync) return;
   aiToken++; G.aiThinking=false;
   var loser = G.mode==="local" ? G.turn : G.myColor;
@@ -1569,6 +1907,9 @@ window.__xq={
   createRoom:createRoom, joinRoom:joinRoom, startAi:startAi, onUndo:onUndo,
   acceptState:acceptState, handleWireMessage:handleWireMessage,
   animateThenMove:animateThenMove, startLocal:startLocal,
+  render:render, fitBoard:fitBoard, toggleFullscreen:toggleFullscreen,
+  onTimeout:onTimeout, clockRemainingMs:clockRemainingMs, TURN_MS:TURN_MS,
+  showHint:showHint, stopHint:stopHint,
   connectedCount:connectedCount,
   setBrokers:function(list){ MQTT_BROKERS=list; }
 };
